@@ -1,0 +1,33 @@
+title = "so-boring-auditor gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "node-jwt-secret-fallback-string"
+description = "JWT secret with hardcoded fallback (process.env.X || \"...\")"
+regex = '''process\.env\.[A-Z_]*SECRET[A-Z_]*\s*\|\|\s*['"][^'"]{8,}['"]'''
+tags = ["secret", "jwt"]
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key"
+regex = '''sk-ant-[a-zA-Z0-9-]{40,}'''
+tags = ["key", "anthropic"]
+
+[[rules]]
+id = "openai-api-key"
+description = "OpenAI API key"
+regex = '''sk-(?:proj-)?[a-zA-Z0-9-_]{20,}'''
+tags = ["key", "openai"]
+
+[allowlist]
+description = "Common false positives in audited repos"
+paths = [
+  '''.audit/''',
+  '''node_modules/''',
+  '''dist/''',
+  '''build/''',
+  '''.next/''',
+  '''.git/''',
+]

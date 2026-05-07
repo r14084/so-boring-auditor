@@ -1,0 +1,81 @@
+rules:
+  - id: node-eval-user-input
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function($X)
+    message: Dynamic code execution. If $X derives from request input this is RCE.
+    severity: ERROR
+    languages: [javascript, typescript]
+
+  - id: node-child-process-shell-injection
+    pattern-either:
+      - pattern: child_process.exec($X, ...)
+      - pattern: exec($X, ...)
+      - pattern: child_process.execSync($X, ...)
+      - pattern: execSync($X, ...)
+    message: child_process.exec spawns a shell — concatenated user input becomes command injection. Use execFile or spawn with array args.
+    severity: ERROR
+    languages: [javascript, typescript]
+
+  - id: node-fetch-user-controlled-url
+    pattern-either:
+      - pattern: fetch(req.body.$X, ...)
+      - pattern: fetch(req.query.$X, ...)
+      - pattern: axios.get(req.body.$X, ...)
+      - pattern: axios.get(req.query.$X, ...)
+    message: SSRF — fetching a URL controlled by the request without an allowlist lets attackers reach internal services (cloud metadata, intranet).
+    severity: WARNING
+    languages: [javascript, typescript]
+
+  - id: node-open-redirect
+    pattern-either:
+      - pattern: res.redirect(req.query.$X)
+      - pattern: res.redirect(req.body.$X)
+      - pattern: c.redirect(c.req.query($X))
+    message: Open redirect. Validate the target is a relative path or in an allowlist.
+    severity: WARNING
+    languages: [javascript, typescript]
+
+  - id: node-weak-hash-for-secrets
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+    message: Weak hash. Acceptable only for non-security uses (cache keys). For passwords use argon2/bcrypt/scrypt; for tokens use HMAC-SHA256+.
+    severity: WARNING
+    languages: [javascript, typescript]
+
+  - id: node-math-random-for-secrets
+    patterns:
+      - pattern: Math.random()
+      - pattern-inside: |
+          function $F(...) {
+            ...
+            $TOKEN = ...
+            ...
+          }
+    message: Math.random() is not cryptographically secure. Use crypto.randomBytes / crypto.randomUUID for tokens, IDs, secrets.
+    severity: WARNING
+    languages: [javascript, typescript]
+
+  - id: node-jwt-secret-fallback
+    pattern-either:
+      - pattern: process.env.JWT_SECRET || "..."
+      - pattern: process.env.$X || "..."
+    message: Hardcoded fallback secret. If the env var is unset in production this becomes the production secret.
+    severity: ERROR
+    languages: [javascript, typescript]
+
+  - id: node-cors-wildcard-with-credentials
+    pattern: cors({ origin: "*", credentials: true })
+    message: cors wildcard with credentials is not allowed by browsers and indicates confusion. Specify explicit origins.
+    severity: WARNING
+    languages: [javascript, typescript]
+
+  - id: node-sync-io-in-handler
+    pattern-either:
+      - pattern: fs.readFileSync($...A)
+      - pattern: fs.writeFileSync($...A)
+      - pattern: child_process.execSync($...A)
+    message: Synchronous I/O blocks the event loop. In a request handler this serializes all concurrent traffic.
+    severity: INFO
+    languages: [javascript, typescript]
